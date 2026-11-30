@@ -171,7 +171,7 @@ export class CampaignService {
 
     try {
       await redis.del(`campaign:pk:${campaign.publicKey}`);
-      await redis.del(`leaderboard:${campaignId}`);
+      await redis.del(`campaign:${campaignId}:leaderboard`);
     } catch {
       // Non-critical cache cleanup error
     }

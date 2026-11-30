@@ -1,4 +1,29 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const HAS_EXPLICIT_API_URL = Boolean(process.env.NEXT_PUBLIC_API_URL?.trim());
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/+$/, "");
+
+/**
+ * Resolves the fetch URL. In browser environments without an explicit NEXT_PUBLIC_API_URL,
+ * uses same-origin relative paths routed via Next.js rewrites to eliminate CORS preflight
+ * and Windows localhost IPv4/IPv6 connection issues.
+ */
+export function getRequestUrl(endpoint: string): string {
+  if (typeof window !== "undefined" && !HAS_EXPLICIT_API_URL) {
+    return endpoint;
+  }
+  return `${API_URL}${endpoint}`;
+}
+
+async function fetchWithProxyFallback(endpoint: string, init: RequestInit): Promise<Response> {
+  const primaryUrl = getRequestUrl(endpoint);
+  try {
+    return await fetch(primaryUrl, init);
+  } catch (err) {
+    if (typeof window !== "undefined" && primaryUrl !== endpoint) {
+      return fetch(endpoint, init);
+    }
+    throw err;
+  }
+}
 
 interface RequestOptions extends RequestInit {
   campaignKey?: string;
@@ -20,7 +45,7 @@ async function attemptSilentRefresh(): Promise<string | null> {
   const refreshToken = localStorage.getItem("queuejump_refresh_token");
 
   try {
-    const res = await fetch(`${API_URL}/api/v1/tenants/refresh`, {
+    const res = await fetchWithProxyFallback("/api/v1/tenants/refresh", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -67,7 +92,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestOpti
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${endpoint}`, {
+    res = await fetchWithProxyFallback(endpoint, {
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
@@ -85,8 +110,15 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestOpti
     throw customErr;
   }
 
-  // Seamless silent token refresh interceptor on 401 Unauthorized
-  if (res.status === 401 && !_isRetry && !endpoint.includes("/login") && !endpoint.includes("/refresh")) {
+  // Seamless silent token refresh interceptor on 401 Unauthorized (tenant-authenticated routes only)
+  if (
+    !campaignKey &&
+    res.status === 401 &&
+    !_isRetry &&
+    !endpoint.includes("/login") &&
+    !endpoint.includes("/register") &&
+    !endpoint.includes("/refresh")
+  ) {
     if (!isRefreshing) {
       isRefreshing = true;
       const newToken = await attemptSilentRefresh();

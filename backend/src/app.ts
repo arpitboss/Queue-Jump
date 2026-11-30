@@ -81,7 +81,7 @@ app.get("/widget.js", (_req: Request, res: Response) => {
 app.get("/", (_req: Request, res: Response) => {
   res.json({
     name: "QueueJump API",
-    version: "1.0.0",
+    version: "1.2.0",
     status: "running",
     docs: "/api/docs",
   });

@@ -398,8 +398,9 @@ export class ParticipantService {
     }
 
     const simEmail = `simulated_${Math.floor(Math.random() * 89999 + 10000)}@devtest.internal`;
+    const simJoinedAt = new Date();
 
-    await prisma.participant.create({
+    const simParticipant = await prisma.participant.create({
       data: {
         campaignId: campaign.id,
         rawEmail: simEmail,
@@ -407,15 +408,22 @@ export class ParticipantService {
         referralCode: generateReferralCode(),
         referredById: target.id,
         status: "VERIFIED",
-        verifiedAt: new Date(),
+        verifiedAt: simJoinedAt,
+        joinedAt: simJoinedAt,
         ipAddress,
       },
     });
+
+    const simScore = leaderboardService.calculateScore(simJoinedAt, 0, campaign.referralBonusSec);
+    await leaderboardService.addParticipant(campaign.id, simParticipant.id, simScore);
 
     const updatedTarget = await prisma.participant.update({
       where: { id: target.id },
       data: { verifiedReferrals: { increment: 1 } },
     });
+
+    const beforeTelemetry = await leaderboardService.getRankTelemetry(campaign.id, target.id);
+    const previousPosition = beforeTelemetry.position ?? 1;
 
     const redisStart = performance.now();
     await leaderboardService.jumpParticipant(
@@ -426,16 +434,22 @@ export class ParticipantService {
     const measuredLatency = Number((performance.now() - redisStart).toFixed(2));
 
     const { position, total } = await leaderboardService.getRankTelemetry(campaign.id, target.id);
+    const newPosition = position ?? 1;
+    const spotsJumped = Math.max(0, previousPosition - newPosition);
 
     return {
       success: true,
+      participantId: target.id,
+      referralCode: target.referralCode,
       simulatedUserEmail: maskEmail(simEmail),
+      previousPosition,
+      newPosition,
+      spotsJumped,
       verifiedReferrals: updatedTarget.verifiedReferrals,
+      newVerifiedReferrals: updatedTarget.verifiedReferrals,
+      totalParticipants: total,
       redisLatencyMs: measuredLatency,
       beneficiaryId: target.id,
-      newVerifiedReferrals: updatedTarget.verifiedReferrals,
-      newPosition: position,
-      totalParticipants: total,
     };
   }
 

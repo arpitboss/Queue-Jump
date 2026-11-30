@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useState, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { Check, Copy, AlertCircle } from "lucide-react";
-import confetti from "canvas-confetti";
+import { AnimatePresence, motion } from "framer-motion";
+import { Badge, Icon, Meter, States, Swap } from "@/stageshow";
 import { OdometerNumber } from "@/components/widget/OdometerNumber";
 import { apiRequest } from "@/lib/api";
 import { JoinWaitlistResponse } from "@/lib/types";
@@ -34,13 +34,16 @@ function EmbedContent() {
           { campaignKey: publicKey }
         );
         if (active && res.status === "VERIFIED") {
-          setParticipant((prev) => prev ? { ...prev, status: "VERIFIED", position: res.position } : null);
-          confetti({
-            particleCount: 50,
-            spread: 60,
-            origin: { y: 0.6 },
-            colors: ["#10B981", "#0A0A0A", "#71717A"],
-          });
+          setParticipant((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: "VERIFIED",
+                  position: res.position,
+                  totalParticipants: res.totalParticipants ?? prev.totalParticipants,
+                }
+              : null
+          );
         }
       } catch {
         // Silently continue polling
@@ -72,13 +75,6 @@ function EmbedContent() {
       });
 
       setParticipant(data);
-
-      confetti({
-        particleCount: 50,
-        spread: 60,
-        origin: { y: 0.65 },
-        colors: ["#10B981", isDark ? "#FFFFFF" : "#0A0A0A", "#71717A"],
-      });
     } catch (err: any) {
       setError(err.message || "Could not reserve spot. Please verify your email.");
     } finally {
@@ -89,12 +85,15 @@ function EmbedContent() {
   function copyReferral() {
     if (!participant) return;
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(participant.referralLink).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }).catch(() => {
-        fallbackCopy(participant.referralLink);
-      });
+      navigator.clipboard
+        .writeText(participant.referralLink)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        })
+        .catch(() => {
+          fallbackCopy(participant.referralLink);
+        });
     } else {
       fallbackCopy(participant.referralLink);
     }
@@ -115,137 +114,242 @@ function EmbedContent() {
     document.body.removeChild(el);
   }
 
+  const aheadCount = participant
+    ? Math.max(0, participant.totalParticipants - participant.position)
+    : 0;
+
   return (
     <div
-      className={`w-full max-w-md rounded-2xl p-7 shadow-xl space-y-5 transition-colors duration-200 ${
+      style={{
+        ["--ss-accent" as string]: "#10b981",
+        ["--ss-accent-2" as string]: "#10b981",
+        ["--ss-accent-soft" as string]: "rgba(16, 185, 129, 0.12)",
+        ["--ss-success" as string]: "#10b981",
+      }}
+      className={`w-full max-w-[420px] rounded-2xl p-6 sm:p-7 space-y-5 transition-colors duration-200 ${
         isDark
-          ? "bg-[#0E0E12] border border-white/[0.08] text-white shadow-black/40"
-          : "bg-white border border-black/[0.08] text-[#0A0A0A] shadow-black/5"
+          ? "bg-[#121215] border border-white/[0.08] text-[#F4F4F5] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.55)]"
+          : "bg-white border border-black/[0.08] text-[#0A0A0A] shadow-[0_20px_44px_-12px_rgba(0,0,0,0.08)]"
       }`}
     >
-      <div className="text-center space-y-1">
-        <span
-          className={`text-[11px] font-semibold uppercase tracking-wider block ${
-            isDark ? "text-emerald-400" : "text-[#0A0A0A]"
-          }`}
-        >
-          Priority Waitlist
-        </span>
-        <h2 className="text-xl font-bold tracking-tight">Reserve your spot</h2>
-        <p className={`text-xs ${isDark ? "text-[#8E8EA0]" : "text-[#737373]"}`}>
-          Invite friends to skip ahead in line.
-        </p>
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[17px] font-semibold tracking-[-0.02em] leading-snug">
+            {participant ? "You're on the waitlist" : "Reserve your spot"}
+          </h1>
+          <p className={`text-[12.5px] mt-0.5 leading-relaxed ${isDark ? "text-[#A1A1AA]" : "text-[#737373]"}`}>
+            {participant
+              ? "Share your invite link to move ahead in line."
+              : "Enter your email to get your spot and personal invite link."}
+          </p>
+        </div>
+
+        {participant && (
+          <States
+            value={participant.status === "PENDING" ? "pending" : "verified"}
+            align="end"
+            states={{
+              pending: <Badge tone="warning">Pending</Badge>,
+              verified: (
+                <Badge tone="success" icon={<Icon name="check" size={12} />}>
+                  Verified
+                </Badge>
+              ),
+            }}
+          />
+        )}
       </div>
 
-      {!participant ? (
-        <form onSubmit={handleJoin} className="space-y-3.5">
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@company.com"
-            required
-            disabled={loading}
-            className={`w-full rounded-lg px-3.5 py-2.5 text-sm outline-none transition ${
-              isDark
-                ? "bg-[#181822] border border-white/10 text-white placeholder-[#71717A] focus:border-black/40 focus:bg-[#1C1C28]"
-                : "bg-[#F7F7F8] border border-black/[0.08] text-[#0A0A0A] placeholder-[#A1A1A1] focus:border-black/40 focus:bg-white"
-            }`}
-          />
-
-          {error && (
-            <div className="p-2.5 text-xs text-red-600 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading || !email.trim()}
-            className={`w-full font-semibold text-xs py-2.5 px-4 rounded-xl transition shadow-sm cursor-pointer disabled:opacity-50 ${
-    isDark
-      ? "bg-white text-[#0A0A0A] hover:bg-zinc-100 shadow-[0_2px_10px_rgba(255,255,255,0.08)]"
-      : "bg-[#0A0A0A] text-white hover:bg-neutral-800 shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
-  }`}
+      <AnimatePresence mode="wait">
+        {!participant ? (
+          <motion.form
+            key="embed-form"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.15 }}
+            onSubmit={handleJoin}
+            className="space-y-3"
           >
-            {loading ? "Securing Spot..." : "Get Priority Spot →"}
-          </button>
-        </form>
-      ) : (
-        <div className="space-y-5 text-center">
-          {participant.status === "PENDING" && (
-            <div className={`p-3.5 rounded-xl border text-left flex items-start gap-3 ${
-              isDark
-                ? "bg-amber-500/10 border-amber-500/20 text-amber-200"
-                : "bg-amber-500/[0.08] border-amber-500/20 text-amber-900"
-            }`}>
-              <span className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 shrink-0 animate-pulse" />
-              <div className="text-xs">
-                <span className="font-semibold block">Confirmation Email Sent!</span>
-                <span className={`text-[11px] block mt-0.5 leading-relaxed ${isDark ? "text-zinc-300" : "text-amber-800"}`}>
-                  Please check your inbox and click the verification link to confirm your spot and activate your referrals.
-                </span>
-              </div>
-            </div>
-          )}
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@company.com"
+              required
+              disabled={loading}
+              className={`w-full rounded-xl px-3.5 py-2.5 text-[13.5px] outline-none transition ${
+                isDark
+                  ? "bg-[#18181D] border border-white/[0.1] text-white placeholder-[#71717A] focus:border-white/30"
+                  : "bg-[#FAFAFA] border border-black/[0.09] text-[#0A0A0A] placeholder-[#A1A1A1] focus:bg-white focus:border-black/35"
+              }`}
+            />
 
-          <div
-            className={`border rounded-xl p-5 ${
-              isDark ? "bg-[#14141B] border-white/[0.08]" : "bg-[#F7F7F8] border-black/[0.06]"
-            }`}
-          >
-            <span
-              className={`text-[11px] uppercase tracking-wider block mb-1 ${
-                isDark ? "text-[#8E8EA0]" : "text-[#737373]"
-              }`}
-            >
-              Your Position
-            </span>
-            <div className="text-4xl font-extrabold font-mono tracking-tight flex items-center justify-center">
-              <OdometerNumber value={participant.position} prefix="#" />
-            </div>
-            <p className={`text-xs mt-1.5 ${isDark ? "text-[#8E8EA0]" : "text-[#737373]"}`}>
-              ahead of {Math.max(0, participant.totalParticipants - participant.position)} people
-            </p>
-          </div>
-
-          <div className="text-left space-y-1.5">
-            <label
-              className={`text-[11.5px] font-medium block ${
-                isDark ? "text-[#8E8EA0]" : "text-[#737373]"
-              }`}
-            >
-              Your Unique Invite Link
-            </label>
-            <div
-              className={`flex items-center gap-2 p-1.5 border rounded-lg ${
-                isDark ? "bg-[#16161D] border-white/10" : "bg-[#F7F7F8] border-black/[0.08]"
-              }`}
-            >
-              <input
-                type="text"
-                readOnly
-                value={participant.referralLink}
-                className={`flex-1 bg-transparent px-2 text-xs font-mono outline-none truncate ${
-                  isDark ? "text-zinc-200" : "text-[#0A0A0A]"
-                }`}
-              />
-              <button
-                onClick={copyReferral}
-                className={`text-xs font-medium px-3 py-1.5 rounded-md transition shrink-0 inline-flex items-center gap-1 cursor-pointer ${
+            {error && (
+              <div
+                className={`px-3 py-2.5 text-[12px] rounded-xl border ${
                   isDark
-                    ? "bg-white/10 hover:bg-white/15 text-white border border-white/10"
-                    : "bg-white hover:bg-neutral-50 text-[#0A0A0A] border border-black/[0.08]"
+                    ? "text-rose-300 bg-rose-500/10 border-rose-500/20"
+                    : "text-rose-700 bg-rose-50 border-rose-200/70"
                 }`}
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? "Copied" : "Copy"}
-              </button>
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading || !email.trim()}
+              className={`w-full font-medium text-[13px] py-2.5 px-4 rounded-full transition cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5 ${
+                isDark
+                  ? "bg-white text-[#0A0A0A] hover:bg-zinc-200"
+                  : "bg-[#0A0A0A] text-white hover:bg-[#1F1F1F]"
+              }`}
+            >
+              <Swap id={loading ? "loading" : "idle"}>
+                {loading ? (
+                  <span className="whitespace-nowrap">Reserving spot...</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span>Reserve spot</span>
+                    <Icon name="arrow" size={14} />
+                  </span>
+                )}
+              </Swap>
+            </button>
+          </motion.form>
+        ) : (
+          <motion.div
+            key="embed-status"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.15 }}
+            className="space-y-4"
+          >
+            {participant.status === "PENDING" && (
+              <div
+                className={`p-3.5 rounded-xl border text-left ${
+                  isDark
+                    ? "bg-amber-500/[0.08] border-amber-500/20 text-amber-200"
+                    : "bg-amber-50 border-amber-200/70 text-amber-900"
+                }`}
+              >
+                <p className="text-[12.5px] font-medium">Confirmation email sent</p>
+                <p
+                  className={`text-[11.5px] mt-0.5 leading-relaxed ${
+                    isDark ? "text-amber-200/80" : "text-amber-800/80"
+                  }`}
+                >
+                  Open the link in your inbox to confirm your spot and credit referrals.
+                </p>
+              </div>
+            )}
+
+            {/* Spot Card */}
+            <div
+              className={`border rounded-xl p-5 text-center ${
+                isDark
+                  ? "bg-[#18181D] border-white/[0.07]"
+                  : "bg-[#FAFAFA] border-black/[0.06]"
+              }`}
+            >
+              <span
+                className={`text-[12px] font-medium block mb-1 ${
+                  isDark ? "text-[#A1A1AA]" : "text-[#737373]"
+                }`}
+              >
+                Your spot in line
+              </span>
+              <div className="text-4xl font-semibold tracking-tight flex items-center justify-center">
+                <OdometerNumber value={participant.position} prefix="#" />
+              </div>
+              <p className={`text-[12px] mt-1 ${isDark ? "text-[#A1A1AA]" : "text-[#737373]"}`}>
+                Ahead of {aheadCount} {aheadCount === 1 ? "person" : "people"} in line
+              </p>
             </div>
-          </div>
-        </div>
-      )}
+
+            {/* Referral Link */}
+            <div className="space-y-1.5">
+              <label
+                className={`text-[12px] font-medium block ${
+                  isDark ? "text-[#A1A1AA]" : "text-[#737373]"
+                }`}
+              >
+                Your invite link
+              </label>
+              <div
+                className={`flex items-center gap-2 p-1.5 border rounded-xl ${
+                  isDark
+                    ? "bg-[#18181D] border-white/[0.09]"
+                    : "bg-[#FAFAFA] border-black/[0.08]"
+                }`}
+              >
+                <input
+                  type="text"
+                  readOnly
+                  value={participant.referralLink}
+                  className={`flex-1 bg-transparent px-2 text-[12px] font-mono outline-none truncate ${
+                    isDark ? "text-zinc-200" : "text-[#0A0A0A]"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={copyReferral}
+                  className={`text-[12px] font-medium px-3 py-1.5 rounded-lg transition shrink-0 cursor-pointer ${
+                    isDark
+                      ? "bg-white/10 hover:bg-white/15 text-white border border-white/10"
+                      : "bg-white hover:bg-neutral-50 text-[#0A0A0A] border border-black/[0.08]"
+                  }`}
+                >
+                  <Swap id={copied ? "copied" : "copy"}>
+                    {copied ? (
+                      <span className="inline-flex items-center gap-1.5 text-emerald-500 whitespace-nowrap">
+                        <Icon name="check" size={13} />
+                        <span>Copied</span>
+                      </span>
+                    ) : (
+                      <span className="whitespace-nowrap">Copy</span>
+                    )}
+                  </Swap>
+                </button>
+              </div>
+            </div>
+
+            {/* Milestone Progress when campaign defines a milestone */}
+            {participant.nextMilestone && (
+              <div
+                className={`border rounded-xl p-3.5 text-[12px] ${
+                  isDark
+                    ? "bg-[#18181D] border-white/[0.07]"
+                    : "bg-[#FAFAFA] border-black/[0.06]"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-medium">
+                    Next reward: {participant.nextMilestone.reward}
+                  </span>
+                  <span
+                    className={`font-mono text-[11.5px] tabular-nums ${
+                      isDark ? "text-[#A1A1AA]" : "text-[#737373]"
+                    }`}
+                  >
+                    {participant.verifiedReferrals} / {participant.nextMilestone.count}
+                  </span>
+                </div>
+                <Meter
+                  value={Math.min(
+                    1,
+                    participant.verifiedReferrals / Math.max(1, participant.nextMilestone.count)
+                  )}
+                  tone="success"
+                />
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -258,7 +362,7 @@ function EmbedWrapper() {
   return (
     <div
       className={`min-h-screen flex items-center justify-center p-4 transition-colors duration-200 ${
-        isDark ? "bg-[#09090B]" : "bg-[#F7F7F8]"
+        isDark ? "bg-[#09090B]" : "bg-[#F4F4F5]"
       }`}
     >
       <EmbedContent />
@@ -268,7 +372,13 @@ function EmbedWrapper() {
 
 export default function StandaloneEmbedPage() {
   return (
-    <Suspense fallback={<div className="text-xs font-mono text-[#737373] p-10 text-center">Loading waitlist widget...</div>}>
+    <Suspense
+      fallback={
+        <div className="text-xs font-mono text-[#737373] p-10 text-center">
+          Loading waitlist widget...
+        </div>
+      }
+    >
       <EmbedWrapper />
     </Suspense>
   );

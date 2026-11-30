@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { Icon } from "@/stageshow";
 import { LivePlayground } from "./LivePlayground";
 
 export function HeroSection() {
   return (
-    <section className="pt-16 pb-12 md:pt-22 md:pb-16">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6">
+    <section className="pt-14 pb-12 md:pt-20 md:pb-16">
+      <div className="max-w-[1080px] mx-auto px-4 sm:px-6">
         {/* Main headline block */}
         <div className="text-center max-w-2xl mx-auto mb-10">
           <div className="flex items-center justify-center mb-6">
@@ -35,19 +35,17 @@ export function HeroSection() {
             When someone joins your waitlist, QueueJump gives them a spot in line and an invite link. As friends join through their link, they move up.
           </p>
 
-          {/* One Hard Fact on Screen 1 — Plain, Human, Reassuring */}
           <p className="text-[12.5px] text-[#737373] mb-7 font-normal">
             Free for your first 500 signups · Installs in 60 seconds · No credit card required
           </p>
 
-          {/* Tactile Buttons: Primary Emerald + Secondary White */}
-          <div className="flex items-center justify-center gap-3 mb-8">
+          <div className="flex items-center justify-center gap-3">
             <Link
               href="/dashboard"
               className="btn-vibrant-emerald text-[13.5px] font-medium px-5 py-2.5 gap-2"
             >
               <span>Create your waitlist</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <Icon name="arrow" size={14} />
             </Link>
             <a
               href="https://github.com/arpitboss/Queue-Jump"
@@ -61,14 +59,10 @@ export function HeroSection() {
               <span>GitHub</span>
             </a>
           </div>
-
-          <p className="text-[12px] text-[#A1A1A1] font-medium tracking-tight">
-            Test the live widget below ↓
-          </p>
         </div>
 
-        {/* Live Demo Widget inside frosted glass container */}
-        <div id="demo" className="max-w-md mx-auto">
+        {/* Live Product Stage inside Stageshow Window Frame */}
+        <div id="demo" className="scroll-mt-24 max-w-[640px] mx-auto pt-3 pb-8 px-1 sm:px-2">
           <LivePlayground />
         </div>
       </div>

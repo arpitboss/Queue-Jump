@@ -5,12 +5,22 @@ export const milestoneItemSchema = z.object({
   reward: z.string().trim().min(1, "Reward description is required"),
 });
 
+const optionalUrl = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z.string().trim().url("Invalid webhook URL").optional().nullable()
+);
+
+const optionalDomains = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z.string().trim().optional().nullable()
+);
+
 export const createCampaignSchema = z.object({
   name: z.string().trim().min(2, "Campaign name must be at least 2 characters"),
   referralBonusSec: z.number().int().min(0, "Bonus seconds cannot be negative").default(86400),
   requireEmailVerification: z.boolean().default(false),
-  allowedDomains: z.string().trim().optional().nullable(),
-  webhookUrl: z.string().trim().url("Invalid webhook URL").optional().nullable(),
+  allowedDomains: optionalDomains,
+  webhookUrl: optionalUrl,
   milestones: z.array(milestoneItemSchema).default([]),
 });
 
@@ -18,8 +28,8 @@ export const updateCampaignSchema = z.object({
   name: z.string().trim().min(2, "Campaign name must be at least 2 characters").optional(),
   referralBonusSec: z.number().int().min(0).optional(),
   requireEmailVerification: z.boolean().optional(),
-  allowedDomains: z.string().trim().optional().nullable(),
-  webhookUrl: z.string().trim().url("Invalid webhook URL").optional().nullable(),
+  allowedDomains: optionalDomains,
+  webhookUrl: optionalUrl,
   milestones: z.array(milestoneItemSchema).optional(),
 });
 

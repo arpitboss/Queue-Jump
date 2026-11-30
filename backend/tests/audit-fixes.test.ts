@@ -3,6 +3,7 @@ import request from "supertest";
 import { app } from "../src/app";
 
 vi.mock("../src/config/db", () => ({
+  pingPostgres: vi.fn().mockResolvedValue({ status: "up", latencyMs: 1 }),
   prisma: {
     tenant: {
       findUnique: vi.fn().mockResolvedValue(null),
@@ -16,7 +17,7 @@ describe("Audit Fixes & Security Hardening Verification", { timeout: 15000 }, ()
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty("totalVisits");
     expect(res.body).toHaveProperty("backendStatus");
-    expect(res.body.backendStatus.status).toBe("online");
+    expect(["healthy", "degraded"]).toContain(res.body.backendStatus.status);
   });
 
   it("POST /api/v1/telemetry/visit records site visit beacon", async () => {

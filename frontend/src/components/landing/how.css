@@ -1,0 +1,169 @@
+/* Stageshow-crafted How It Works section for QueueJump */
+.qj-how .qj-step {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+  cursor: pointer;
+}
+
+.qj-how .qj-step:hover {
+  background: #fafafa;
+}
+
+.qj-how .qj-step[data-active] {
+  background: #fafafa;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.qj-how .qj-step-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: #10b981;
+  transform-origin: left center;
+  animation: qj-step-fill 4.4s linear forwards;
+}
+
+.qj-how[data-paused] .qj-step-progress {
+  animation-play-state: paused;
+}
+
+@keyframes qj-step-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.qj-how .qj-step-num {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: #a1a1aa;
+  transition: color 0.18s ease;
+}
+
+.qj-how .qj-step[data-active] .qj-step-num {
+  color: #10b981;
+}
+
+.qj-how .qj-code-window {
+  --ss-canvas: #121215;
+  --ss-surface: #18181b;
+  --ss-chrome: #18181c;
+  --ss-line: rgba(255, 255, 255, 0.08);
+  --ss-line-faint: rgba(255, 255, 255, 0.04);
+  --ss-text-strong: #f4f4f5;
+  --ss-text: #a1a1aa;
+  --ss-text-faint: #63636b;
+  --ss-success-soft: rgba(16, 185, 129, 0.13);
+  --ss-success-text: #34d399;
+  --ss-radius-window: 16px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 24px 48px -12px rgba(0, 0, 0, 0.22);
+}
+
+.qj-how .qj-code-window .ss-window__bar {
+  height: 42px;
+  gap: 8px;
+}
+
+.qj-how .qj-code-body {
+  padding: 18px 0 20px;
+  overflow-x: auto;
+}
+
+.qj-how .qj-code-window .ss-code {
+  --ss-code-key: #93c5fd;
+  --ss-code-str: #6ee7b7;
+  --ss-code-num: #fcd34d;
+  --ss-code-fn: #e4e4e7;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 22px;
+}
+
+.qj-how .qj-code-window .ss-code__line {
+  padding-right: 18px;
+}
+
+.qj-how .qj-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  min-width: 0;
+}
+
+.qj-how .qj-tab {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: #a1a1aa;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+@media (max-width: 480px) {
+  .qj-how .qj-tab {
+    padding: 3px 6px;
+    font-size: 10.5px;
+  }
+  .qj-how .qj-code-window .ss-window__lights {
+    display: none;
+  }
+}
+
+.qj-how .qj-tab:hover {
+  color: #f4f4f5;
+}
+
+.qj-how .qj-tab[data-active] {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.qj-how .qj-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.qj-how .qj-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.qj-how .qj-copy-btn[data-copied] {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.25);
+}
+
+.qj-how .qj-inline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  line-height: 1;
+}

@@ -1,7 +1,11 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
 @layer base {
   :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
     --background: #FFFFFF;
     --foreground: #0A0A0A;
     --surface: #F7F7F8;
@@ -11,6 +15,39 @@
     --text-subtle: #A1A1A1;
     --brand: #0A0A0A;
     --brand-hover: #18181B;
+
+    /* Stageshow Tokens */
+    --ss-canvas: #FAFAFA;
+    --ss-surface: #FFFFFF;
+    --ss-chrome: #FFFFFF;
+    --ss-ink-1: rgba(0, 0, 0, 0.04);
+    --ss-ink-2: rgba(0, 0, 0, 0.06);
+    --ss-ink-3: rgba(0, 0, 0, 0.08);
+    --ss-fill: #EBEBEB;
+    --ss-ink-4: rgba(0, 0, 0, 0.1);
+    --ss-ink-5: rgba(0, 0, 0, 0.15);
+    --ss-line: rgba(0, 0, 0, 0.07);
+    --ss-line-faint: rgba(0, 0, 0, 0.04);
+    --ss-text: #737373;
+    --ss-text-strong: #0A0A0A;
+    --ss-text-faint: #A1A1A1;
+    --ss-icon: #707074;
+    --ss-icon-faint: #C4C4C7;
+    --ss-accent: #10B981;
+    --ss-accent-soft: rgba(16, 185, 129, 0.1);
+    --ss-success: #10B981;
+    --ss-danger: #EF4444;
+    --ss-warning: #F59E0B;
+    --ss-well: #F4F4F5;
+    --ss-radius-sm: 6px;
+    --ss-radius-md: 8px;
+    --ss-radius-lg: 12px;
+    --ss-radius-window: 16px;
+    --ss-radius-pill: 999px;
+    --ss-shadow-window: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.05);
+    --ss-shadow-hero: 0 0 0 1px rgba(0, 0, 0, 0.07), 0 24px 48px -12px rgba(0, 0, 0, 0.09), 0 12px 24px -12px rgba(0, 0, 0, 0.06);
+    --ss-shadow-satellite: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 16px 36px -8px rgba(0, 0, 0, 0.14), 0 4px 12px -2px rgba(0, 0, 0, 0.06);
+    --ss-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 1px rgba(0, 0, 0, 0.02);
   }
 }
 
@@ -159,215 +196,9 @@ code ::selection,
   background: rgba(0, 0, 0, 0.25);
 }
 
-/* Micro-animations for Interactive Custom Visual Bento Cards */
-@keyframes cursorGlideClick {
-  0%, 100% {
-    transform: translate(0px, 0px);
-  }
-  30% {
-    transform: translate(-14px, -10px);
-  }
-  45% {
-    transform: translate(-14px, -10px) scale(0.9);
-  }
-  58% {
-    transform: translate(-14px, -10px) scale(1);
-  }
-  80% {
-    transform: translate(-4px, -2px);
-  }
-}
-
-@keyframes buttonClickReaction {
-  0%, 40%, 65%, 100% {
-    transform: scale(1);
-    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
-  }
-  46%, 56% {
-    transform: scale(0.97);
-    filter: brightness(1.2);
-  }
-}
-
-@keyframes switchSlide {
-  0%, 100% {
-    transform: translateX(0px);
-  }
-  50% {
-    transform: translateX(-12px);
-  }
-}
-
-@keyframes signalPulseHub {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
-  }
-  50% {
-    transform: scale(1.04);
-    box-shadow: 0 0 16px 4px rgba(16, 185, 129, 0.25);
-  }
-}
-
-@keyframes packetSlack {
-  0% {
-    transform: translate(0, 0) scale(0.7);
-    opacity: 0.8;
-  }
-  80% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(-40px, -30px) scale(1.1);
-    opacity: 0;
-  }
-}
-
-@keyframes packetLoops {
-  0% {
-    transform: translate(0, 0) scale(0.7);
-    opacity: 0.8;
-  }
-  80% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(40px, -30px) scale(1.1);
-    opacity: 0;
-  }
-}
-
-@keyframes packetDb {
-  0% {
-    transform: translate(0, 0) scale(0.7);
-    opacity: 0.8;
-  }
-  80% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(0px, 32px) scale(1.1);
-    opacity: 0;
-  }
-}
-
-.animate-cursor-glide {
-  animation: cursorGlideClick 4.5s ease-in-out infinite;
-}
-
-.animate-btn-reaction {
-  animation: buttonClickReaction 4.5s ease-in-out infinite;
-}
-
-.animate-switch-live {
-  animation: switchSlide 3.5s ease-in-out infinite;
-}
-
-.animate-hub-pulse {
-  animation: signalPulseHub 2.8s ease-in-out infinite;
-}
-
-.animate-packet-slack {
-  animation: packetSlack 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-.animate-packet-loops {
-  animation: packetLoops 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite 0.7s;
-}
-
-.animate-packet-db {
-  animation: packetDb 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite 1.4s;
-}
-
-/* High-Precision Bento Vector Flow Animations */
-@keyframes vectorPacketGlide {
-  0% {
-    transform: translateX(0px);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(180px);
-    opacity: 0;
-  }
-}
-
-@keyframes scannerLineSweep {
-  0% {
-    top: 0%;
-    opacity: 0;
-  }
-  15% {
-    opacity: 0.8;
-  }
-  85% {
-    opacity: 0.8;
-  }
-  100% {
-    top: 98%;
-    opacity: 0;
-  }
-}
-
-@keyframes progressShimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(250%);
-  }
-}
-
-@keyframes livePingPulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.4;
-    transform: scale(1.15);
-  }
-}
-
-.animate-shimmer-sweep {
-  animation: progressShimmer 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-.animate-ping-calm {
-  animation: livePingPulse 2.4s ease-in-out infinite;
-}
-
 .texture-subtle-grid {
   background-image: radial-gradient(rgba(0, 0, 0, 0.065) 1px, transparent 1px);
   background-size: 16px 16px;
-}
-
-@keyframes beaconSoftPulse {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
-  }
-  50% {
-    transform: scale(1.08);
-    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
-  }
-}
-
-.animate-vector-packet {
-  animation: vectorPacketGlide 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-.animate-scanner-sweep {
-  animation: scannerLineSweep 3.6s ease-in-out infinite;
-}
-
-.animate-beacon-soft {
-  animation: beaconSoftPulse 2.4s ease-in-out infinite;
 }
 
 /* Custom sleek dark scrollbar scoped strictly to dark code containers */

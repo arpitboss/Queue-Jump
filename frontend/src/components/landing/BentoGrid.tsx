@@ -1,333 +1,550 @@
 "use client";
 
-import { useState } from "react";
-import { CodeBlock } from "@/components/ui/CodeBlock";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Avatar,
+  Badge,
+  Bar,
+  Connector,
+  Count,
+  Icon,
+  Meter,
+  Stage,
+  States,
+  Swap,
+  Text,
+  Window,
+  useReducedMotion,
+  type Act,
+  type Layout,
+  type Rect,
+} from "@/stageshow";
+import "./bento.css";
 
-const CANONICAL_SITE_HOST = "queuejump.arpitverma.me";
-const CANONICAL_SITE_URL = "https://queuejump.arpitverma.me";
+type Beat = { on: boolean };
+const before: Beat = { on: false };
+const after: Beat = { on: true };
 
-export function BentoGrid() {
-  const [refCopied, setRefCopied] = useState(false);
-
-  const handleCopyRefLink = () => {
-    navigator.clipboard.writeText(`${CANONICAL_SITE_URL}/waitlist?ref=alex`);
-    setRefCopied(true);
-    setTimeout(() => setRefCopied(false), 2000);
+// Continuous calm loop: arrive -> hold payoff for ~2.6s -> clean reset -> breathe
+function loopScript(leadMs: number, holdMs = 2600, restMs = 950) {
+  return async (a: Act<Beat>) => {
+    await a.wait(leadMs);
+    await a.set({ on: true });
+    await a.wait(holdMs);
+    await a.set({ on: false });
+    await a.wait(restMs);
   };
+}
 
-  const embedCode = `<!-- 1. Drop into Framer, Webflow, or Next.js -->
-<div id="queuejump-widget" data-campaign="wl_live_9k3mF2x"></div>
-<script src="${CANONICAL_SITE_URL}/widget.js" async></script>`;
+function usePictureWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(340);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const measure = () => setWidth(Math.max(1, node.getBoundingClientRect().width));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
 
-  const webhookCode = `// Instant webhook payload delivered to your stack
-{
-  "event": "milestone.unlocked",
-  "subscriber": "alex@buildspace.so",
-  "milestone": "early_beta_wave_1",
-  "rank": 17,
-  "referral_count": 5,
-  "timestamp": "2026-11-13T12:00:00Z"
-}`;
+function Tile({
+  area,
+  title,
+  children,
+  picture,
+}: {
+  area: string;
+  title: ReactNode;
+  children?: ReactNode;
+  picture?: ReactNode;
+}) {
+  return (
+    <section className={`qj-tile qj-tile--${area}`} data-crop="">
+      {title ? (
+        <p className="qj-copy">
+          {title} {children}
+        </p>
+      ) : (
+        children
+      )}
+      {picture}
+    </section>
+  );
+}
 
-  const codeTabsData = [
-    { id: "embed", label: "embed.html", code: embedCode },
-    { id: "webhook", label: "webhook.json", code: webhookCode },
-  ];
+/* ---------------- Tile 1: Hero Leaderboard Window ---------------- */
+
+function InviteSlip() {
+  return (
+    <span className="qj-slip" aria-hidden="true">
+      <Bar w={12} h={3} r={1.5} tone={4} />
+      <Bar w={14} h={2} r={1} tone={3} />
+      <Bar w={10} h={2} r={1} tone={3} />
+      <Bar w={13} h={2} r={1} tone={3} />
+    </span>
+  );
+}
+
+function LeaderboardScene({ on, layout }: { on: boolean; layout: Layout }) {
+  const wide = layout === "wide";
+
+  const list = (
+    <div className="qj-ledger">
+      {/* Row 0: Fixed #1 leader */}
+      <div className="qj-row">
+        <Avatar name="Nadia Patel" src="/avatars/nadia.jpg" size={26} />
+        <Text className="qj-row-name qj-row-name--muted">Nadia Patel</Text>
+        <span className="qj-slot">
+          <span className="qj-pill" data-tone="neutral">
+            Verified
+          </span>
+        </span>
+        <span className="qj-row-rank qj-row-rank--muted">#1</span>
+        <span className="qj-row-rest">
+          <Avatar plain size={20} />
+          <Bar w={58} h={6} tone={2} />
+        </span>
+      </div>
+
+      {/* Row 1: Devon starts #2, shifts to #3 when Alex jumps past */}
+      <div className="qj-row qj-row--demote" data-on={on || undefined}>
+        <Avatar name="Devon Brooks" src="/avatars/devon.jpg" size={26} />
+        <Text className="qj-row-name qj-row-name--muted">Devon Brooks</Text>
+        <span className="qj-slot">
+          <span className="qj-pill" data-tone="neutral">
+            Verified
+          </span>
+        </span>
+        <span className="qj-row-rank qj-row-rank--muted">
+          <Count value={on ? 3 : 2} format={(n) => `#${Math.round(n)}`} duration={650} />
+        </span>
+        <span className="qj-row-rest">
+          <Avatar plain size={20} />
+          <Bar w={52} h={6} tone={2} />
+        </span>
+      </div>
+
+      {/* Row 2: Alex starts #14 Pending, verifies and physically leaps to #2 */}
+      <div className="qj-row qj-row--promote" data-on={on || undefined}>
+        <Avatar name="Alex Rivera" src="/avatars/alex.jpg" size={26} tone="accent" />
+        <Text className="qj-row-name">Alex Rivera</Text>
+        <span className="qj-slot" data-on={on || undefined}>
+          <States
+            value={on ? "verified" : "pending"}
+            align={wide ? "start" : "end"}
+            states={{
+              pending: (
+                <Badge tone="warning" className="qj-pill">
+                  Pending
+                </Badge>
+              ),
+              verified: (
+                <Badge tone="success" className="qj-pill" icon={<Icon name="check" size={12} />}>
+                  Verified
+                </Badge>
+              ),
+            }}
+          />
+          <InviteSlip />
+        </span>
+        <span className="qj-row-rank">
+          <Count value={on ? 2 : 14} format={(n) => `#${Math.round(n)}`} duration={750} />
+        </span>
+        <span className="qj-row-rest">
+          <Avatar plain size={20} />
+          <Bar w={64} h={6} tone={2} />
+        </span>
+      </div>
+
+      {/* Rows 3 & 4: Filler rows below for context */}
+      {[
+        { nameBar: 84, rankBar: 26, restBar: 58 },
+        { nameBar: 68, rankBar: 24, restBar: 46 },
+      ].map((row, i) => (
+        <div key={i} className="qj-row">
+          <Bar w={26} h={26} r={13} tone={2} />
+          <Bar w={row.nameBar} h={6} tone={3} />
+          <span className="qj-slot">
+            <Bar w={66} h={22} r={11} tone={1} />
+          </span>
+          <Bar w={row.rankBar} h={6} tone={3} className="justify-self-end" />
+          <span className="qj-row-rest">
+            <Bar w={20} h={20} r={10} tone={2} />
+            <Bar w={row.restBar} h={6} tone={2} />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+
+  const toolbar = (
+    <span className="qj-tools">
+      <Bar w={54} h={24} r={7} tone={2} />
+      <Bar w={24} h={24} r={7} tone={2} />
+    </span>
+  );
+
+  if (!wide) {
+    return (
+      <Window title="Leaderboard" className="qj-window qj-window--compact" body={{ "data-crop": "" }}>
+        {list}
+      </Window>
+    );
+  }
 
   return (
-    <section id="features" className="py-24 md:py-32 bg-white">
-      <div className="max-w-[1080px] mx-auto px-5 sm:px-6">
+    <Window
+      className="qj-window"
+      body={{ "data-crop": "" }}
+      title="Leaderboard"
+      toolbar={toolbar}
+      sidebarWidth={154}
+      sidebar={
+        <nav className="qj-side">
+          <span className="qj-logo" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="12" height="12" fill="none">
+              <path
+                d="M4 8.5C4 5.5 6.5 3 9.5 3C13.5 3 17 6.5 17 10.5C17 14 14.5 16.5 11 16.5C6.5 16.5 4 12.5 4 8.5Z"
+                fill="currentColor"
+              />
+            </svg>
+          </span>
+          {[52, 72, 46, 60].map((w, i) => (
+            <span key={i} className="qj-nav" data-active={i === 1 || undefined}>
+              <Bar w={12} h={12} r={3} tone={i === 1 ? 4 : 2} />
+              <Bar w={w} h={6} tone={i === 1 ? 4 : 2} />
+            </span>
+          ))}
+        </nav>
+      }
+    >
+      {list}
+    </Window>
+  );
+}
 
-        {/* Section header */}
-        <div className="mb-14">
-          <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#737373] mb-3 font-medium">
-            Features
+function HeroLeaderboardTile() {
+  const [picture, width] = usePictureWidth();
+  return (
+    <Tile
+      area="hero"
+      title={<b>Live rank recalculation.</b>}
+      picture={
+        <div ref={picture} className="qj-picture qj-picture--hero">
+          <Stage<Beat>
+            width={width}
+            height={width < 600 ? 292 : 284}
+            initial={before}
+            poster={after}
+            play="loop"
+            script={loopScript(750, 2800, 1000)}
+            className="qj-stage"
+          >
+            {(s) => <LeaderboardScene on={s.on} layout={width < 600 ? "compact" : "wide"} />}
+          </Stage>
+        </div>
+      }
+    >
+      Every verified invite moves your supporter up the line automatically.
+    </Tile>
+  );
+}
+
+/* ---------------- Tile 2: Dark Stat Tile (Caused SQL -> Redis comparison loop) ---------------- */
+
+function SpeedStatTile() {
+  const reduced = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const [fast, setFast] = useState(true);
+
+  useEffect(() => {
+    if (reduced) return;
+    const el = ref.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          if (!timer) {
+            timer = setInterval(() => setFast((v) => !v), 3200);
+          }
+        } else if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+      },
+      { threshold: 0.25 }
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      if (timer) clearInterval(timer);
+    };
+  }, [reduced]);
+
+  const showFast = reduced || fast;
+
+  return (
+    <Tile area="stat" title={null}>
+      <div ref={ref} className="qj-stat">
+        <span className="qj-stat-lead">
+          <span>Rank lookup</span>
+          <span className="qj-stat-badge" data-fast={showFast || undefined}>
+            {showFast ? "Redis ZRANK" : "SQL COUNT(*)"}
+          </span>
+        </span>
+        <span className="qj-stat-number">
+          <Count
+            value={showFast ? 4 : 48}
+            format={(n) => `${Math.round(n)} ms`}
+            duration={900}
+          />
+        </span>
+        <span className="qj-stat-label">
+          O(log N) sorted-set ranking instead of expensive SQL table scans.
+        </span>
+      </div>
+    </Tile>
+  );
+}
+
+/* ---------------- Tile 3: Drop-in Embed Object ---------------- */
+
+function EmbedObjectTile() {
+  return (
+    <Tile
+      area="card"
+      title={<b>Two lines to embed.</b>}
+      picture={
+        <div className="qj-picture qj-picture--small">
+          <Stage<Beat>
+            width={360}
+            height={214}
+            initial={before}
+            poster={after}
+            play="loop"
+            script={loopScript(950, 2600, 1000)}
+            className="qj-stage"
+          >
+            {(s) => (
+              <div className="qj-embed-card" data-on={s.on || undefined}>
+                <div className="qj-embed-head">
+                  <span className="qj-embed-brand">
+                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path
+                        d="M4 8.5C4 5.5 6.5 3 9.5 3C13.5 3 17 6.5 17 10.5C17 14 14.5 16.5 11 16.5C6.5 16.5 4 12.5 4 8.5Z"
+                        fill="#10B981"
+                        fillOpacity="0.25"
+                      />
+                      <path d="M3.5 8C3.5 5.5 5.5 3.5 8 3.5" stroke="#10B981" strokeWidth="2.2" strokeLinecap="round" />
+                    </svg>
+                    <span>Early Access</span>
+                  </span>
+                  <Bar w={42} h={16} r={8} tone={2} />
+                </div>
+
+                <div className="qj-embed-spot">
+                  <span className="qj-embed-rank">#142</span>
+                  <span className="qj-embed-sub">in line · 1 invite</span>
+                </div>
+
+                <Meter value={s.on ? 0.68 : 0.36} tone="success" />
+
+                <div className="qj-embed-field">
+                  <Bar w={118} h={6} tone={3} />
+                  <span className="qj-embed-copy" data-on={s.on || undefined}>
+                    <Swap id={s.on ? "copied" : "copy"}>
+                      {s.on ? (
+                        <span className="qj-embed-copy-inner">
+                          <Icon name="check" size={10} />
+                          <span>Copied</span>
+                        </span>
+                      ) : (
+                        <span>Copy</span>
+                      )}
+                    </Swap>
+                  </span>
+                </div>
+
+                <div className="qj-embed-foot">
+                  <Bar w={78} h={5} tone={2} />
+                  <Bar w={42} h={5} tone={1} />
+                </div>
+              </div>
+            )}
+          </Stage>
+        </div>
+      }
+    >
+      Drop the hosted waitlist widget onto Framer, Webflow, or Next.js.
+    </Tile>
+  );
+}
+
+/* ---------------- Tile 4: Milestone Component Close-up ---------------- */
+
+function MilestonesTile() {
+  const [picture, width] = usePictureWidth();
+  return (
+    <Tile
+      area="approve"
+      title={<b>Automated milestones.</b>}
+      picture={
+        <div ref={picture} className="qj-picture qj-picture--aligned">
+          <Stage<Beat>
+            width={width}
+            height={206}
+            initial={before}
+            poster={after}
+            play="loop"
+            script={loopScript(1150, 2600, 1000)}
+            className="qj-stage"
+          >
+            {(s) => (
+              <div className="qj-milestone">
+                <div className="qj-milestone-who">
+                  <Avatar name="Maya Lin" src="/avatars/maya.jpg" size={36} tone="accent" />
+                  <span className="qj-milestone-text">
+                    <Text className="qj-milestone-name">Maya Lin</Text>
+                    <Text className="qj-milestone-what">Priority Beta · #2</Text>
+                  </span>
+                  <span className="qj-milestone-count">
+                    <Count value={s.on ? 3 : 2} format={(n) => `${Math.round(n)}/3`} duration={600} />
+                  </span>
+                </div>
+
+                <div className="qj-milestone-actions">
+                  <span className="qj-btn">Profile</span>
+                  <span className="qj-btn qj-btn--primary" data-on={s.on || undefined}>
+                    <Swap id={s.on ? "admitted" : "admit"}>
+                      {s.on ? (
+                        <span className="qj-inline-label">
+                          <Icon name="check" size={14} />
+                          <span>Admitted</span>
+                        </span>
+                      ) : (
+                        <span className="qj-inline-label">Admit</span>
+                      )}
+                    </Swap>
+                  </span>
+                </div>
+
+                <div className="qj-milestone-progress">
+                  <Bar w={92} h={6} tone={3} />
+                  <Meter value={s.on ? 1 : 0.66} tone="success" className="qj-meter" />
+                </div>
+              </div>
+            )}
+          </Stage>
+        </div>
+      }
+    >
+      Unlock beta waves, secret codes, or roles when invite goals land.
+    </Tile>
+  );
+}
+
+/* ---------------- Tile 5: Signed Webhooks Connector Diagram ---------------- */
+
+const WEBHOOK_EVENTS = [
+  { id: "join", label: "Joined", icon: "user" as const },
+  { id: "verify", label: "Verified", icon: "check" as const },
+  { id: "unlock", label: "Unlocked", icon: "send" as const },
+];
+
+function WebhooksTile() {
+  const [picture, width] = usePictureWidth();
+  return (
+    <Tile
+      area="code"
+      title={<b>Signed webhooks.</b>}
+      picture={
+        <div ref={picture} className="qj-picture qj-picture--aligned">
+          <Stage<Beat>
+            width={width}
+            height={206}
+            initial={before}
+            poster={after}
+            play="loop"
+            script={loopScript(1350, 2600, 1000)}
+            className="qj-stage"
+          >
+            {(s, rect) => {
+              const right = (r: Rect) => ({ x: r.x + r.width, y: r.y + r.height / 2 });
+              const left = (r: Rect) => ({ x: r.x, y: r.y + r.height / 2 });
+              const to = rect("endpoint");
+              return (
+                <>
+                  <div className="qj-events">
+                    {WEBHOOK_EVENTS.map((ev) => (
+                      <span key={ev.id} className="qj-event" data-target={`ev-${ev.id}`}>
+                        <Icon name={ev.icon} size={14} className="qj-event-icon" />
+                        <Text>{ev.label}</Text>
+                      </span>
+                    ))}
+                  </div>
+
+                  <span className="qj-endpoint" data-target="endpoint" data-on={s.on || undefined}>
+                    <span className="qj-endpoint-method">POST /hook</span>
+                    <Text>200 OK</Text>
+                  </span>
+
+                  {to &&
+                    WEBHOOK_EVENTS.map((ev, i) => {
+                      const from = rect(`ev-${ev.id}`);
+                      return from ? (
+                        <Connector
+                          key={ev.id}
+                          from={right(from)}
+                          to={left(to)}
+                          route="step"
+                          show={s.on}
+                          className={`qj-line qj-line--${i}`}
+                        />
+                      ) : null;
+                    })}
+                </>
+              );
+            }}
+          </Stage>
+        </div>
+      }
+    >
+      HMAC-verified events stream straight to your backend or Resend.
+    </Tile>
+  );
+}
+
+/* ---------------- Section Export ---------------- */
+
+export function BentoGrid() {
+  return (
+    <section id="features" className="py-20 md:py-28 bg-white border-t border-black/[0.06]">
+      <div className="max-w-[1080px] mx-auto px-4 sm:px-6">
+        <div className="mb-12">
+          <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#737373] mb-2.5 font-medium">
+            Platform Capabilities
           </p>
           <h2 className="text-[28px] sm:text-[34px] font-semibold text-[#0A0A0A] tracking-[-0.03em] leading-[1.15]">
-            Everything you need to turn signups into referrals
+            Everything needed to run referral waitlists
           </h2>
-          <p className="text-[14.5px] text-[#737373] mt-2.5 max-w-xl leading-relaxed">
-            Live queue jumping, automated milestone rewards, and built-in spam protection for your launch.
+          <p className="text-[14.5px] text-[#737373] mt-2 max-w-xl leading-relaxed">
+            Real-time queue jumping, automated milestone tiers, and signed webhooks built for product launches.
           </p>
         </div>
 
-        {/* 
-          2-Column Bento Grid:
-          Row 1: Equal-height balanced cards (Queue Jumps + Spam Protection)
-          Row 2: Full-width Developer & Webhooks Integration Card
-        */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-
-          {/* ─── Card 1: Automatic Rank Recalculation ─── */}
-          <div className="bg-[#FAFAFA] border border-black/[0.06] rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="text-[18px] font-semibold text-[#0A0A0A] tracking-[-0.02em]">
-                  Automatic rank recalculation
-                </h3>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-700 bg-emerald-500/[0.08] px-2 py-0.5 rounded-full font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping-calm" />
-                  Live Sync
-                </span>
-              </div>
-              <p className="text-[14px] text-[#737373] leading-[1.6] mb-5">
-                Spots update the moment a friend joins through someone's unique invite link.
-              </p>
-            </div>
-
-            {/* Product UI Mock — Leaderboard with Milestone Bar */}
-            <div className="bg-white rounded-xl border border-black/[0.06] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)] mt-auto">
-              
-              {/* Header */}
-              <div className="px-4 py-2.5 border-b border-black/[0.05] flex items-center justify-between bg-white">
-                <span className="text-[11px] font-mono text-[#8C8C8C] uppercase tracking-wider font-medium">
-                  Waitlist Leaderboard
-                </span>
-                <span className="text-[11px] font-mono text-[#8C8C8C]">
-                  142 subscribers
-                </span>
-              </div>
-
-              {/* Table Rows */}
-              <div className="divide-y divide-black/[0.04]">
-                <div className="px-4 py-2.5 flex items-center gap-3 text-[13px]">
-                  <span className="font-mono text-[#A1A1A1] w-6 text-right text-[12px]">#15</span>
-                  <span className="text-[#525252] flex-1 truncate">sarah@stripe.com</span>
-                  <span className="font-mono text-[#A1A1A1] text-[12px]">4 invites</span>
-                </div>
-
-                <div className="px-4 py-2.5 flex items-center gap-3 text-[13px]">
-                  <span className="font-mono text-[#A1A1A1] w-6 text-right text-[12px]">#16</span>
-                  <span className="text-[#525252] flex-1 truncate">david@framer.com</span>
-                  <span className="font-mono text-[#A1A1A1] text-[12px]">3 invites</span>
-                </div>
-
-                {/* Highlighted active referral leaping row */}
-                <div className="px-4 py-2.5 flex items-center gap-3 text-[13px] bg-emerald-500/[0.04] border-l-2 border-emerald-500">
-                  <span className="font-mono text-[#0A0A0A] font-semibold w-6 text-right text-[12px]">#17</span>
-                  <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <span className="text-[#0A0A0A] font-medium truncate">alex@buildspace.so</span>
-                    <span className="text-[10px] font-mono text-[#8C8C8C] bg-black/[0.05] px-1.5 py-0.5 rounded shrink-0">
-                      ref_9x2b
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-mono text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-full font-medium shrink-0 inline-flex items-center gap-1">
-                    <svg className="w-3 h-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M6 9V3M3.5 5.5 6 3l2.5 2.5" />
-                    </svg>
-                    +125 spots
-                  </span>
-                </div>
-
-                <div className="px-4 py-2.5 flex items-center gap-3 text-[13px]">
-                  <span className="font-mono text-[#A1A1A1] w-6 text-right text-[12px]">#18</span>
-                  <span className="text-[#525252] flex-1 truncate">elena@linear.app</span>
-                  <span className="font-mono text-[#A1A1A1] text-[12px]">2 invites</span>
-                </div>
-              </div>
-
-              {/* Milestone Progress Bar */}
-              <div className="px-4 py-2.5 border-t border-black/[0.05] flex items-center justify-between">
-                <span className="text-[12.5px] text-[#0A0A0A] font-medium">Early Beta Access</span>
-                <span className="text-[11px] font-mono text-emerald-700 font-medium">5 / 5 unlocked ✓</span>
-              </div>
-              <div className="px-4 pb-3 pt-0">
-                <div className="w-full h-1.5 bg-black/[0.05] rounded-full overflow-hidden">
-                  <div className="h-full w-full bg-emerald-500 rounded-full relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-shimmer-sweep" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Referral Link Bar */}
-              <div className="px-4 py-2.5 bg-[#F7F7F8] border-t border-black/[0.05] flex items-center justify-between text-[12px]">
-                <span className="text-[#737373] font-mono truncate mr-3 text-[11.5px]">
-                  {CANONICAL_SITE_HOST}/waitlist?ref=alex
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyRefLink}
-                  className="text-[11px] font-mono font-medium text-[#0A0A0A] bg-white border border-black/[0.09] px-2 py-0.5 rounded cursor-pointer shrink-0 transition-colors hover:bg-[#F7F7F8] active:scale-[0.97]"
-                >
-                  {refCopied ? "Copied ✓" : "Copy link"}
-                </button>
-              </div>
-
-            </div>
+        <div className="qj-bento">
+          <div className="qj-grid">
+            <HeroLeaderboardTile />
+            <SpeedStatTile />
+            <EmbedObjectTile />
+            <MilestonesTile />
+            <WebhooksTile />
           </div>
-
-          {/* ─── Card 2: Spam & Fraud Protection ─── */}
-          <div className="bg-[#FAFAFA] border border-black/[0.06] rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="text-[18px] font-semibold text-[#0A0A0A] tracking-[-0.02em]">
-                  Built-in spam protection
-                </h3>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-700 bg-emerald-500/[0.08] px-2 py-0.5 rounded-full font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping-calm" />
-                  Active Filter
-                </span>
-              </div>
-              <p className="text-[14px] text-[#737373] leading-[1.6] mb-5">
-                Filters disposable domains, alias farming, and scripted bots automatically.
-              </p>
-            </div>
-
-            {/* Product UI Mock — Validation Log (Matched Height & Structure to Card 1) */}
-            <div className="bg-white rounded-xl border border-black/[0.06] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)] relative mt-auto">
-              
-              {/* Laser-Thin Precision Inspection Line */}
-              <div className="absolute left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-400/70 to-transparent animate-scanner-sweep pointer-events-none z-10" />
-
-              {/* Header */}
-              <div className="px-4 py-2.5 border-b border-black/[0.05] flex items-center justify-between bg-white">
-                <span className="text-[11px] font-mono text-[#8C8C8C] uppercase tracking-wider font-medium">
-                  Validation Log
-                </span>
-                <span className="text-[11px] font-mono text-[#8C8C8C]">
-                  4 rules evaluated
-                </span>
-              </div>
-
-              {/* 4 Inspection Rows with Authentic Technical Subtitles */}
-              <div className="divide-y divide-black/[0.04]">
-                {/* Row 1: Disposable domain */}
-                <div className="px-4 py-2 flex items-center justify-between gap-3 text-[13px]">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
-                    <div className="min-w-0">
-                      <span className="text-[12px] text-[#737373] font-mono block truncate line-through decoration-black/25">
-                        user@10minutemail.com
-                      </span>
-                      <span className="text-[10.5px] font-mono text-[#8C8C8C] block">
-                        Disposable MX record blocked
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono text-rose-600 bg-rose-500/[0.08] px-2 py-0.5 rounded font-medium shrink-0">
-                    Blocked
-                  </span>
-                </div>
-
-                {/* Row 2: Gmail alias */}
-                <div className="px-4 py-2 flex items-center justify-between gap-3 text-[13px]">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                    <div className="min-w-0">
-                      <span className="text-[12px] text-[#525252] font-mono block truncate">
-                        alex+test@gmail.com
-                      </span>
-                      <span className="text-[10.5px] font-mono text-[#8C8C8C] block">
-                        Normalized to canonical inbox
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono text-[#737373] bg-black/[0.04] px-2 py-0.5 rounded font-medium shrink-0">
-                    Deduplicated
-                  </span>
-                </div>
-
-                {/* Row 3: Automated bot */}
-                <div className="px-4 py-2 flex items-center justify-between gap-3 text-[13px]">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 shrink-0" />
-                    <div className="min-w-0">
-                      <span className="text-[12px] text-[#737373] font-mono block truncate">
-                        script_bot_94@tor.exit
-                      </span>
-                      <span className="text-[10.5px] font-mono text-[#8C8C8C] block">
-                        Tor exit node · Rate-limited
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono text-[#737373] bg-black/[0.04] px-2 py-0.5 rounded font-medium shrink-0">
-                    Filtered
-                  </span>
-                </div>
-
-                {/* Row 4: Authentic subscriber */}
-                <div className="px-4 py-2 flex items-center justify-between gap-3 text-[13px] bg-emerald-500/[0.02]">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                    <div className="min-w-0">
-                      <span className="text-[12px] text-[#0A0A0A] font-mono font-medium block truncate">
-                        founder@company.com
-                      </span>
-                      <span className="text-[10.5px] font-mono text-emerald-700/80 block">
-                        DNS MX passed · Spot #17 reserved
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono text-emerald-700 bg-emerald-500/[0.08] px-2 py-0.5 rounded font-medium shrink-0">
-                    Verified ✓
-                  </span>
-                </div>
-              </div>
-
-              {/* Protection Status Footer Bar */}
-              <div className="px-4 py-2.5 bg-[#F7F7F8] border-t border-black/[0.05] flex items-center justify-between text-[11px] font-mono text-[#737373]">
-                <span>List Deliverability</span>
-                <span className="text-[#0A0A0A] font-medium">100% Real Inboxes</span>
-              </div>
-
-            </div>
-          </div>
-
-          {/* ─── Card 3: Developer Integration & Webhooks (Full Width) ─── */}
-          <div className="md:col-span-2 bg-[#FAFAFA] border border-black/[0.06] rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              
-              {/* Left Column: Clear founder description & compatibility */}
-              <div className="lg:col-span-4 space-y-4">
-                <div>
-                  <h3 className="text-[18px] font-semibold text-[#0A0A0A] tracking-[-0.02em] mb-1.5">
-                    Embed anywhere. Trigger webhooks.
-                  </h3>
-                  <p className="text-[14px] text-[#737373] leading-[1.6]">
-                    Drop the widget into Framer, Webflow, or Next.js in 60 seconds. When someone reaches an invite goal, QueueJump dispatches signed payloads to Loops, Resend, or your own server.
-                  </p>
-                </div>
-
-                {/* Integration Badges */}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {["Next.js", "Framer", "Webflow", "HTML", "Loops", "Resend"].map((name) => (
-                    <span
-                      key={name}
-                      className="text-[11.5px] font-mono text-[#525252] px-2.5 py-1 rounded-md border border-black/[0.08] bg-white shadow-xs"
-                    >
-                      {name}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Live Webhook Monitor Strip */}
-                <div className="p-3 rounded-xl bg-white border border-black/[0.06] space-y-1.5 shadow-xs">
-                  <div className="flex items-center justify-between text-[11px] font-mono">
-                    <span className="text-[#8C8C8C]">Live Webhook Dispatch</span>
-                    <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping-calm" />
-                      Connected
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11.5px] font-mono bg-[#F7F7F8] px-2.5 py-1.5 rounded border border-black/[0.04]">
-                    <span className="text-[#0A0A0A] truncate mr-2">
-                      POST /api/webhooks/reward
-                    </span>
-                    <span className="text-emerald-700 font-medium shrink-0">
-                      200 OK · 18ms
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: Unified CodeBlock */}
-              <div className="lg:col-span-8">
-                <CodeBlock tabs={codeTabsData} />
-              </div>
-
-            </div>
-          </div>
-
         </div>
       </div>
     </section>

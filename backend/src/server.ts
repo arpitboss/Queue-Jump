@@ -14,14 +14,18 @@ process.on("uncaughtException", (err: any) => {
 });
 
 async function bootstrap() {
-  // Bind port immediately so Render's port scanner detects the open port instantly
+  // Bind dual-stack (IPv4 + IPv6) in local dev so http://localhost never stalls on ::1 fallback;
+  // bind 0.0.0.0 explicitly in production containers.
   const port = env.PORT || 4000;
-  const host = "0.0.0.0";
+  const onListen = () => {
+    console.log(`QueueJump Backend listening on port ${port} (${env.NODE_ENV})`);
+    console.log(`Health endpoint: http://localhost:${port}/api/v1/health`);
+  };
 
-  const server = app.listen(port, host, () => {
-    console.log(`QueueJump Backend listening on ${host}:${port} (${env.NODE_ENV})`);
-    console.log(`Health endpoint: http://${host}:${port}/api/v1/health`);
-  });
+  const server =
+    env.NODE_ENV === "production"
+      ? app.listen(port, "0.0.0.0", onListen)
+      : app.listen(port, onListen);
 
   // Load disposable email domains blocklist asynchronously without blocking port listening
   // Start BullMQ email worker for asynchronous double opt-in processing
